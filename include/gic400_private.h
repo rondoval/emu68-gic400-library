@@ -64,6 +64,9 @@ struct GIC_Base
     APTR gic_base_distributor;
     APTR gic_base_cpuif;
     u32 max_irqs;
+    u32 lowest_priority; /* the GIC's lowest priority level as callers see it (0xF0 on the
+                          * Pi 4 and CM4): never signalled, so AddIntServerEx() and
+                          * SetIntPriority() refuse it and anything above */
     struct Interrupt **handlers;
     u32 handler_count;
 
@@ -93,6 +96,19 @@ struct GIC_Base
 #define GICC_CTLR_EOI_MODE_NS (1UL << 9)
 
 #define GICC_CTLR_FLAG(value, mask) ((u32)(((value) & (mask)) != 0))
+
+/* GICC_PMR value that lets every interrupt through except those at the lowest level.
+ * An interrupt is signalled only if its priority value is lower than the mask.
+ *
+ * On the Pi 4 and CM4 only the high four bits of a priority or of the mask count,
+ * which gives 16 levels: 0x00, 0x10 ... 0xF0. That is down to the hardware and the
+ * way the Pi boots. Their GIC-400 stores five bits of each priority (32 levels), and
+ * the Pi's firmware hands the ARM cores over in the non-secure state, so every access
+ * to the GIC is non-secure; the GIC maps those onto the 16 lowest-priority of its 32
+ * levels. The low four bits of a value written are ignored and read back as 0, so
+ * this mask reads back as 0xF0, and an interrupt given 0xF0-0xFF is never signalled.
+ */
+#define GICC_PMR_ALLOW_ALL 0xFF
 
 /* CPU Interface */
 #define GICC_CTLR (gicBase->gic_base_cpuif + 0x000) // CPU Interface Control Register

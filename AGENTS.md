@@ -28,6 +28,8 @@ are configured at `/work` inside the toolchain container), from the
 - Preserve the Amiga library API shape and generated header flow.
 - `Autodocs/gic400.doc` is the public API reference, hand-written in the NDK layout (form feeds, 77-column headers, LF). A change to what a call does, its prototype or its error codes goes in its entry, and every version bump adds a line to `VERSIONS` in `--background--`.
 - The library is ROM-able: the linked binary must contain no writable `.data`/`.bss`, and the `ASSERT` in the shared module layout script that `emu68_module_layout(gic400_library)` applies enforces this at link time. Keep mutable state in the allocated library base, not in globals.
+- The GIC is shared with Emu68, which switches the distributor on at boot and takes interrupts of its own through it. Never clear the distributor enable on any path Emu68 runs, and keep `LibExpunge` refusing (GH #17). `gic400_shutdown()` and `gicd_disable()` are kept, uncalled, for a port where the library owns the GIC alone.
+- `LibInit` refuses to start while another `gic400.library` is in exec's library list; keep that check ahead of any hardware access, since a second init unroutes the running copy's lines.
 - Be careful with changes that affect interrupt enable or teardown paths; the library has no reset hook of its own, so consumers (e.g. `genet.device`) are responsible for quiescing their interrupts before a soft reset via `emu68-common`'s `reset_guard`.
 - If you change exported prototypes or generated headers, expect downstream rebuilds for `emu68-pcie-library` and `emu68-genet-driver`.
 
