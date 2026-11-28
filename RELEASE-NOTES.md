@@ -1,3 +1,42 @@
+# Release notes - gic400.library 1.11
+
+Changes since v1.10.
+
+---
+
+## Breaking changes
+
+- For programmers: `AddIntServerEx()` and `SetIntPriority()` refuse a priority the
+  interrupt controller never signals (0xF0 and up on a Pi 4 or CM4) with
+  `GIC400_ERR_INVALID_ARGUMENT`. Before, they accepted it and the interrupt never
+  came. The stack's drivers are not affected.
+
+---
+
+## Fixes
+
+- **A memory flush no longer switches interrupts off.** `Avail FLUSH`, or a program
+  running out of memory, removed the library when no driver had it open, or when a
+  second copy of it was in memory, and that stopped every interrupt: NVMe crawled,
+  Ethernet stopped, and Ctrl-Amiga-Amiga took 10 seconds. The library now stays in
+  memory once it has started.
+- **A second copy no longer starts** next to the one already running, such as a copy
+  put into a custom Kickstart image beside Emu68's own.
+- **Interrupts of every priority but the lowest are delivered.** Before, an
+  interrupt given a priority value of 0x70 or more was never signalled. The stack's
+  drivers all use the highest priority, 0, so nothing changes for them.
+
+---
+
+## Note
+
+Emu68 carries this library in its own ROM, and that copy is the one in use: these
+fixes take effect with an Emu68 that carries 1.11. A copy in `LIBS:` goes unused next
+to it. Despite what the 1.8 notes suggest, there is no reason to build the library
+into a Kickstart image.
+
+---
+
 # Release notes - gic400.library 1.10
 
 Changes since v1.9.

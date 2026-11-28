@@ -72,6 +72,44 @@ gic400.library/UnrouteIntFromCpu
 	                  pass; a server may use A5 freely (see AddIntServerEx).
 	1.10  2026-10-31  This document and an FD file come with the library.
 	                  No call changed.
+	1.11  2026-11-28  The library is never expunged, and a second copy
+	                  does not start (see ONE COPY below). The priority
+	                  mask starts at 0xFF instead of 0x7F (see
+	                  SetPriorityMask), and AddIntServerEx() and
+	                  SetIntPriority() refuse a priority that is never
+	                  signalled. No call was added.
+
+   ONE COPY
+	Emu68 carries the library in its own ROM, and that copy is already
+	running when anything opens the library, so a copy in LIBS: goes
+	unused.
+
+	As of V1.11 a second copy, from a Kickstart image or started by
+	hand, sees the one that is running and does not start. The library
+	is also never expunged, open or not, because the GIC is shared with
+	Emu68, which takes interrupts of its own through it. Prior to V1.11
+	a memory flush could expunge a copy nobody had open, and that
+	switched off every interrupt of the GIC.
+
+   PRIORITIES
+	A priority is a byte, and 0 is the highest. An interrupt is
+	signalled only if its priority is numerically lower than the
+	priority mask (see SetPriorityMask()).
+
+	On the Pi 4 and CM4 only the high four bits of a priority or of the
+	mask count, which gives 16 levels: 0x00, 0x10 and so on up to 0xF0.
+	That is down to the hardware and the way the Pi boots. Their GIC-400
+	stores five bits of each priority (32 levels), and the Pi's firmware
+	hands the ARM cores over in the non-secure state, so every access to
+	the GIC is non-secure; the GIC maps those onto the 16 lowest-priority
+	of its 32 levels. The low four bits of a value written are ignored
+	and read back as 0, so 0x25 reads back as 0x20.
+	An interrupt at the lowest level, 0xF0 to 0xFF, is never signalled,
+	and AddIntServerEx() and SetIntPriority() refuse it.
+
+	All interrupts reach the 68k as one level 6 interrupt, so a priority
+	cannot preempt anything on the Amiga side: it only decides which
+	server runs first when several interrupts are pending at once.
 
    VERSION AND REVISION
 	lib_Version and lib_Revision of the library come from the same place as
@@ -134,8 +172,10 @@ gic400.library/UnrouteIntFromCpu
 	irq             The interrupt ID. SPIs start at 32; the valid range is
 	                0 up to the number of IDs reported by
 	                GetControllerInfo() (maxIrqs, at most 1020).
-	priority        GIC priority byte, 0 is the highest. In non-secure
-	                mode the least significant bit reads as 0.
+	priority        GIC priority byte, 0 is the highest. Only the high
+	                four bits count, and 0xF0 to 0xFF, which is never
+	                signalled, is refused (see PRIORITIES in
+	                --background--).
 	edge            TRUE for an edge-triggered interrupt, FALSE for level-
 	                triggered.
 	interrupt       An initialised struct Interrupt; is_Code must not be
@@ -144,9 +184,10 @@ gic400.library/UnrouteIntFromCpu
 
    RESULTS
 	error           0 on success, GIC400_ERR_INVALID_ARGUMENT if interrupt
-	                or its is_Code is NULL, GIC400_ERR_INVALID_IRQ if irq
-	                is out of range, GIC400_ERR_ALREADY_REGISTERED if
-	                another server already owns the interrupt.
+	                or its is_Code is NULL or priority is never
+	                signalled, GIC400_ERR_INVALID_IRQ if irq is out of
+	                range, GIC400_ERR_ALREADY_REGISTERED if another
+	                server already owns the interrupt.
 
    EXAMPLES
 	#include <proto/exec.h>
@@ -178,7 +219,9 @@ gic400.library/UnrouteIntFromCpu
    NOTE
 	The interrupt is only signalled to the CPU if its priority is
 	numerically lower than the priority mask, which the library
-	initialises to 0x7F (see SetPriorityMask()).
+	initialises to 0xFF: priorities 0xF0 to 0xFF are never signalled
+	(see SetPriorityMask()). As of V1.11 such a priority is refused.
+	Prior to V1.11 it was accepted, and the server never ran.
 
 	As of V1.9 the dispatcher handles every pending interrupt in one pass,
 	and a server may use A5 freely, as Exec allows. Prior to V1.9 each
@@ -401,7 +444,9 @@ gic400.library/UnrouteIntFromCpu
 	                GetControllerInfo() (maxIrqs, at most 1020).
 
    RESULTS
-	priority        The priority byte (0 to 255), or a negative
+	priority        The priority byte (0 to 255) with its low four bits
+	                0, so it can differ from the value set (see
+	                PRIORITIES in --background--); or a negative
 	                GIC400_ERR_* code if irq is out of range.
 
    SEE ALSO
@@ -470,7 +515,9 @@ gic400.library/UnrouteIntFromCpu
 
    RESULTS
 	mask            The priority mask (0 to 255), or a negative
-	                GIC400_ERR_* code.
+	                GIC400_ERR_* code. The low four bits read as 0, so the
+	                mask the library sets at startup reads 0xF0 (see
+	                PRIORITIES in --background--).
 
    SEE ALSO
 	gic400.library/SetPriorityMask()
@@ -492,7 +539,8 @@ gic400.library/UnrouteIntFromCpu
 
    RESULTS
 	priority        The running priority (0 to 255), or a negative
-	                GIC400_ERR_* code.
+	                GIC400_ERR_* code. Outside an interrupt server, with
+	                no interrupt being serviced, it reads 0xFF.
 
    SEE ALSO
 	gic400.library/GetHighestPending()
@@ -656,12 +704,19 @@ gic400.library/UnrouteIntFromCpu
 	irq             The interrupt ID. SPIs start at 32; the valid range is
 	                0 up to the number of IDs reported by
 	                GetControllerInfo() (maxIrqs, at most 1020).
-	priority        GIC priority byte. In non-secure mode the least
-	                significant bit reads as 0.
+	priority        GIC priority byte, 0 is the highest. Only the high
+	                four bits count, and 0xF0 to 0xFF, which is never
+	                signalled, is refused (see PRIORITIES in
+	                --background--).
 
    RESULTS
 	error           0 on success, GIC400_ERR_INVALID_IRQ if irq is out of
-	                range.
+	                range, GIC400_ERR_INVALID_ARGUMENT if priority is
+	                never signalled.
+
+   NOTE
+	As of V1.11 a priority of 0xF0 to 0xFF is refused. Prior to V1.11
+	it was set, and the interrupt was never signalled.
 
    SEE ALSO
 	gic400.library/GetIntPriority(),
@@ -743,10 +798,15 @@ gic400.library/UnrouteIntFromCpu
 	interrupts whose priority value is numerically lower than the
 	mask are signalled to the CPU.
 
-	The library sets the mask to 0x7F at startup.
+	As of V1.11 the library sets the mask to 0xFF at startup, which
+	lets every priority through but the lowest level (0xF0 to 0xFF).
+	Prior to V1.11 it set 0x7F, and interrupts with a priority of 0x70
+	or more were never signalled.
 
    INPUTS
-	mask            The priority mask.
+	mask            The priority mask. Only its high four bits count:
+	                a mask below 0x10 blocks every interrupt (see
+	                PRIORITIES in --background--).
 
    RESULTS
 	error           0 on success, or a negative GIC400_ERR_* code.

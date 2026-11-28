@@ -36,6 +36,31 @@ static s32 gic400_validate_irq(struct GIC_Base *gicBase, u32 irq)
     return 0;
 }
 
+/**
+ * gic400_validate_priority() - Refuse a priority the GIC would never signal.
+ * @gicBase: library base.
+ * @priority: the priority a caller asked for.
+ *
+ * Only the high bits of a priority count: how many depends on the GIC and on whether
+ * it is accessed secure or not, four on the Pi 4 and CM4 (see GICC_PMR_ALLOW_ALL).
+ * So every value from the lowest level up lands on that level, which the GIC always
+ * masks. The cut-off is read from the hardware at init (see lowest_priority), so this
+ * holds on any GIC.
+ *
+ * Return: 0, or GIC400_ERR_INVALID_ARGUMENT.
+ */
+static s32 gic400_validate_priority(struct GIC_Base *gicBase, UBYTE priority)
+{
+    if (priority >= gicBase->lowest_priority)
+    {
+        Kprintf("[gic] %s: priority 0x%02lx is never signalled (lowest level 0x%02lx)\n", __func__,
+                (ULONG)priority, gicBase->lowest_priority);
+        return GIC400_ERR_INVALID_ARGUMENT;
+    }
+
+    return 0;
+}
+
 static s32 gic400_parse_devicetree(struct GIC_Base *gicBase)
 {
     struct ExecBase *SysBase = gicBase->sysBase;
@@ -131,18 +156,27 @@ s32 gic400_init(struct GIC_Base *gicBase)
 
     Disable();
 
-    /* We're not sure what the state of the GIC-400 is.
-     * So, to be on the safe side, we'll unroute all SPIs
-     * from CPU 0 before enabling the controller and distributor */
+    /* The distributor keeps its state across a 68k reset, so after a C:Reboot the lines
+     * the previous boot's drivers registered are still enabled and routed to CPU 0.
+     * Unroute them all before CPU 0's interface comes back on. */
     for (u32 irq = 0; irq < gicBase->max_irqs; irq++)
     {
         gicd_set_cpu(gicBase, irq, 0, FALSE);
     }
 
-    gicc_set_priority_mask(0x7F); // allow all priorities
+    gicc_set_priority_mask(GICC_PMR_ALLOW_ALL);
+
+    /* Writing 0xFF to GICC_PMR sets it to the largest priority value the GIC supports,
+     * and the GIC never signals an interrupt with that value. Read back, in the view
+     * callers use, it is the cut-off for priorities: 0xF0 on the Pi 4 and CM4. */
+    u8 lowest_priority = 0;
+    gicc_get_priority_mask(gicBase, &lowest_priority);
+    gicBase->lowest_priority = lowest_priority;
 
     u32 ctlr = gicc_get_ctlr();
 
+    /* Emu68 switches CPU 0's interface on when the Pi boots and off whenever the 68k
+     * executes RESET (C:Reboot); this is what switches it back on after that. */
     ctlr &= ~GICC_CTLR_EOI_MODE_NS;        // GICC_EOIR does both priority drop and deactivate
     ctlr |= GICC_CTLR_ENABLE_GRP1;         // enable CPU interface
     ctlr |= GICC_CTLR_FIQ_BYPASS_DIS_GRP1; // disable bypassing of FIQ for Group 1
@@ -155,6 +189,8 @@ s32 gic400_init(struct GIC_Base *gicBase)
     gicc_log_ctlr((CONST_STRPTR) "Final", ctlr);
 #endif
 
+    /* Emu68 has already switched the distributor on when the Pi booted. Setting the
+     * bit here as well means the library does not depend on that. */
     gicd_enable(gicBase);
 
     gicBase->dispatcher_interrupt.is_Node.ln_Type = NT_INTERRUPT;
@@ -169,9 +205,14 @@ s32 gic400_init(struct GIC_Base *gicBase)
     return 0;
 }
 
-/* gic400_shutdown: Remove all handlers and dispatcher.
- * Args: none.
- * Returns: void.
+/**
+ * gic400_shutdown() - Remove every server and the dispatcher, and switch the distributor off.
+ * @gicBase: library base.
+ *
+ * Nothing calls this on Emu68: the library is never expunged (see LibExpunge()),
+ * because the distributor is shared with Emu68, which takes interrupts of its own
+ * through it. It is kept for a port to a board where gic400.library owns the GIC
+ * alone; there LibExpunge() would call it once the open count is 0.
  */
 void gic400_shutdown(struct GIC_Base *gicBase)
 {
@@ -282,6 +323,9 @@ LONG DisableInt(ULONG irq asm("d0"), struct GIC_Base *gicBase asm("a6"))
 LONG SetIntPriority(ULONG irq asm("d0"), UBYTE priority asm("d1"), struct GIC_Base *gicBase asm("a6"))
 {
     LONG ret = gic400_validate_irq(gicBase, irq);
+    if (ret < 0)
+        return ret;
+    ret = gic400_validate_priority(gicBase, priority);
     if (ret < 0)
         return ret;
 
@@ -500,7 +544,10 @@ LONG GetControllerInfo(struct GICInfo *info asm("a1"), struct GIC_Base *gicBase 
 /* AddIntServerEx: Register interrupt server for given SPI.
  * Args:
  *  irq - interrupt number
- *  priority - priority byte to assign (0-0x7f)
+ *  priority - priority byte, 0 the highest. On the Pi 4 and CM4 only its high four
+ *             bits count: their GIC-400 keeps five priority bits and is accessed
+ *             non-secure, which costs one more (see GICC_PMR_ALLOW_ALL). The lowest
+ *             level, 0xF0-0xFF there, is never signalled and is refused.
  *  edge - TRUE for edge-triggered, FALSE for level-triggered
  *  interrupt - Exec interrupt descriptor
  * Returns: 0 on success, negative GIC400_ERR_* on failure.
@@ -516,6 +563,9 @@ LONG AddIntServerEx(ULONG irq asm("d0"), UBYTE priority asm("d1"), BOOL edge asm
         return GIC400_ERR_INVALID_ARGUMENT;
     }
     LONG ret = gic400_validate_irq(gicBase, irq);
+    if (ret < 0)
+        return ret;
+    ret = gic400_validate_priority(gicBase, priority);
     if (ret < 0)
         return ret;
 

@@ -31,7 +31,13 @@ void gicd_enable(struct GIC_Base *gicBase)
     mmio_write32(reg, GICD_CTLR);
 }
 
-/* gicd_disable_group: Disable forwarding of pending interrupts from the Distributor to the CPU interface
+/**
+ * gicd_disable() - Stop the distributor forwarding pending interrupts to the CPU interfaces.
+ * @gicBase: library base.
+ *
+ * Only gic400_shutdown() calls this, and nothing calls that on Emu68: the distributor is
+ * shared with Emu68, so this would stop Emu68's own interrupts as well. Kept for a port
+ * where the library owns the GIC alone.
  */
 void gicd_disable(struct GIC_Base *gicBase)
 {
@@ -173,7 +179,7 @@ u8 gicd_get_priority(struct GIC_Base *gicBase, u32 irq)
 }
 
 /* gicd_set_priority: Program per-IRQ priority value.
- * Note that in non-secure mode the LSB is always 0.
+ * On the Pi 4 and CM4 only the high four bits are kept (see GICC_PMR_ALLOW_ALL).
  * Args: irq - interrupt number; priority - byte to store.
  * Returns: void.
  */
