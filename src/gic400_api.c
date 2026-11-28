@@ -71,6 +71,24 @@ static s32 gic400_parse_devicetree(struct GIC_Base *gicBase)
         return GIC400_ERR_DEVTREE;
     }
 
+    /* Check Raspberry Pi 5 BCM2712 GIC-400 mapped node first */
+    APTR bcm2712_key = DT_OpenKey((CONST_STRPTR) "/emu68/bcm2712-gic400");
+    if (bcm2712_key != NULL)
+    {
+        APTR reg_p = DT_FindProperty(bcm2712_key, (CONST_STRPTR) "reg");
+        const u32 *reg = reg_p ? DT_GetPropValue(reg_p) : NULL;
+        u32 reg_len = reg_p ? DT_GetPropLen(reg_p) : 0;
+        DT_CloseKey(bcm2712_key);
+        if (reg != NULL && reg_len >= 4 * sizeof(u32))
+        {
+            gicBase->gic_base_distributor = (APTR)(uintptr_t)reg[0];
+            gicBase->gic_base_cpuif = (APTR)(uintptr_t)reg[2];
+            KprintfT("[gic] %s: Pi 5 GICv2 GICD=0x%08lx GICC=0x%08lx\n",
+                     __func__, gicBase->gic_base_distributor, gicBase->gic_base_cpuif);
+            return 0;
+        }
+    }
+
     APTR root_key = DT_OpenKey((CONST_STRPTR) "/");
     if (root_key == NULL)
     {
