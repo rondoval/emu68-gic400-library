@@ -39,7 +39,9 @@
  * D3 = max_irqs - all callee-saved, so they survive the servers.
  */
 #ifndef __INTELLISENSE__ /* no file-scope extended asm there */
-__asm__(
+static void __attribute__((used)) _gic400_dispatch_holder(void)
+{
+__asm__ volatile(
     /* Its own section, as EMU68_INTSERVER() gives a C server one -- see
      * <intserver.h>.  GCC emits a top-level asm() before any function body and
      * tracks the current section itself, so this block hands .text back at the end
@@ -96,4 +98,5 @@ __asm__(
       [code] "i"(offsetof(struct Interrupt, is_Code)),
       [iar] "i"(0x00C),  /* GICC_IAR */
       [eoir] "i"(0x010)); /* GICC_EOIR */
+}
 #endif
