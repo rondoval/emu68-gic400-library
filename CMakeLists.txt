@@ -10,7 +10,7 @@ set(VERSTRING "$VER: ${PROJECT_NAME} ${PROJECT_VERSION_MAJOR}.${PROJECT_VERSION_
 string(REGEX REPLACE "\\.library$" "" LIBRARY_BASENAME "${PROJECT_NAME}")
 
 # Dependencies
-find_package(Emu68Common 2.2 CONFIG REQUIRED) # 2.2: emu68_sfd_headers() FD_DIR
+find_package(Emu68Common 2.9 CONFIG REQUIRED) # 2.9: DT_IsCompatible(); 2.2: emu68_sfd_headers() FD_DIR
 
 # SFD -> clib/inline/pragmas/proto headers and the FD file (emu68-common's emu68_sfd_headers)
 set(GIC400_GENERATED_INCLUDE_DIR ${CMAKE_CURRENT_BINARY_DIR}/generated/include)
