@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0 OR GPL-2.0+
 #include <stddef.h>
 #include <exec/memory.h>
-#include <strutil.h>
 #include <gic400_private.h>
 
 #define __NOLIBBASE__
@@ -88,10 +87,12 @@ static s32 gic400_parse_devicetree(struct GIC_Base *gicBase)
         return GIC400_ERR_DEVTREE;
     }
 
-    CONST_STRPTR gic_compatible = DT_GetPropValue(DT_FindProperty(gic_key, (CONST_STRPTR) "compatible"));
-    if (gic_compatible == NULL || _Strnicmp((STRPTR)gic_compatible, (STRPTR) "arm,gic", 7) != 0)
+    CONST_STRPTR gic_compatible __attribute__((unused)) =
+        DT_GetPropValue(DT_FindProperty(gic_key, (CONST_STRPTR) "compatible"));
+    if (!DT_IsCompatible(DeviceTreeBase, gic_key, (CONST_STRPTR) "arm,gic-400"))
     {
-        Kprintf("[gic] %s: GIC compatible string is not 'arm,gic-400': %s\n", __func__, gic_compatible);
+        Kprintf("[gic] %s: GIC compatible string is not 'arm,gic-400': %s\n", __func__,
+                gic_compatible != NULL ? (const char *)gic_compatible : "unnamed");
         DT_CloseKey(root_key);
         return GIC400_ERR_DEVTREE;
     }
