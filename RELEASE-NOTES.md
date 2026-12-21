@@ -1,3 +1,15 @@
+# Release notes - gic400.library 1.12
+
+Changes since v1.11.
+
+---
+
+## Build & tooling
+
+- Needs emu68-common 2.9 or newer, and `find_package()` says so.
+
+---
+
 # Release notes - gic400.library 1.11
 
 Changes since v1.10.

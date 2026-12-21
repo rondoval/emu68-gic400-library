@@ -78,6 +78,7 @@ gic400.library/UnrouteIntFromCpu
 	                  SetPriorityMask), and AddIntServerEx() and
 	                  SetIntPriority() refuse a priority that is never
 	                  signalled. No call was added.
+	1.12  2026-12-21  Needs emu68-common 2.9 to build. No call changed.
 
    ONE COPY
 	Emu68 carries the library in its own ROM, and that copy is already

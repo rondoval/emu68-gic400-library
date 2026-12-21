@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.14.0)
-project(gic400.library VERSION 1.11)
+project(gic400.library VERSION 1.12)
 
 # Version string
 string(TIMESTAMP CURRENT_DATE "(%d.%m.%Y)")
@@ -90,8 +90,7 @@ target_link_libraries(gic400_library
         Emu68Common::common
 )
 
-# ROM-able: no writable .data/.bss may sneak in (see driver-stack TODO.md). For the
-# serial backend this instead links debug.lib (+ __divsi3 glue) and skips the check.
+# ROM-able: no writable .data/.bss may sneak in, whichever debug backend is built.
 # Layout contract (entry at offset 0, RT_ENDSKIP, no writable sections) belongs to the
 # linker, not to source order -- see Emu68CommonModuleLayout.cmake.
 emu68_module_layout(gic400_library)
