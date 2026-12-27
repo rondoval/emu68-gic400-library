@@ -71,6 +71,31 @@ static s32 gic400_parse_devicetree(struct GIC_Base *gicBase)
         return GIC400_ERR_DEVTREE;
     }
 
+    /* Raspberry Pi 5 / CM5 (BCM2712): Emu68 pre-maps the 40-bit GIC-400
+     * (0x10_7fff_9000) into the 32-bit m68k address space and publishes the
+     * mapped Distributor + CPU Interface addresses under /emu68/bcm2712-gic400. */
+    APTR bcm2712_key = DT_OpenKey((CONST_STRPTR) "/emu68/bcm2712-gic400");
+    if (bcm2712_key != NULL)
+    {
+        APTR prop = DT_FindProperty(bcm2712_key, (CONST_STRPTR) "reg");
+        if (prop != NULL && DT_GetPropLen(prop) >= 4 * sizeof(u32))
+        {
+            const u32 *reg = DT_GetPropValue(prop);
+            gicBase->gic_base_distributor = (APTR)reg[0];
+            gicBase->gic_base_cpuif = (APTR)reg[2];
+        }
+        DT_CloseKey(bcm2712_key);
+
+        if (gicBase->gic_base_distributor != NULL && gicBase->gic_base_cpuif != NULL)
+        {
+            KprintfT("[gic] %s: BCM2712 GIC-400 Distributor register base: %08lx\n", __func__,
+                     gicBase->gic_base_distributor);
+            KprintfT("[gic] %s: BCM2712 GIC-400 CPU Interface register base: %08lx\n", __func__,
+                     gicBase->gic_base_cpuif);
+            return 0;
+        }
+    }
+
     APTR root_key = DT_OpenKey((CONST_STRPTR) "/");
     if (root_key == NULL)
     {
