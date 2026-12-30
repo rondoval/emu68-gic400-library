@@ -4,9 +4,37 @@ Changes since v1.11.
 
 ---
 
+## Note
+
+**This is the last version.** `interrupt.library` replaces this library. There is nothing to
+install: an Emu68 with `interrupt.library` in its ROM also has a `gic400.library` 2.0, which passes
+every call on, so drivers made for this library keep working.
+
+---
+
+## Changes
+
+- **The library finds the interrupt controller by its type** (`arm,gic-400`) in the device tree.
+  Before, it took the one the root of the tree names as the default and checked the type after.
+- **It follows the controller's address through every bus of the device tree,** where it stopped
+  after one. On a Pi 4 and CM4 the result is the same.
+- **On a Pi 5 it needs an Emu68 whose device tree has the 68k's own addresses** (`guest-ranges` in
+  `/emu68`). On an older one it does not open.
+
+---
+
+## For programmers
+
+- No call was added, removed or changed.
+- New drivers should use
+  [`interrupt.library`](https://github.com/rondoval/emu68-interrupt-library), and this library only
+  on an Emu68 without it.
+
+---
+
 ## Build & tooling
 
-- Needs emu68-common 2.9 or newer, and `find_package()` says so.
+- Needs emu68-common 3.0 or newer, and `find_package()` says so.
 
 ---
 

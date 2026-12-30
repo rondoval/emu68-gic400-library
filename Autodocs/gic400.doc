@@ -78,7 +78,23 @@ gic400.library/UnrouteIntFromCpu
 	                  SetPriorityMask), and AddIntServerEx() and
 	                  SetIntPriority() refuse a priority that is never
 	                  signalled. No call was added.
-	1.12  2026-12-21  Needs emu68-common 2.9 to build. No call changed.
+	1.12  2026-12-30  The last version: interrupt.library replaces this
+	                  library (see THE LAST VERSION below). The GIC is
+	                  found by its type, "arm,gic-400", instead of
+	                  through the interrupt-parent property, and its
+	                  address is followed through every bus of the device
+	                  tree. On a Pi 5 the library fails to open on an
+	                  Emu68 without "guest-ranges" in /emu68. No call
+	                  changed.
+
+   THE LAST VERSION
+	This library is no longer developed. New drivers should open
+	interrupt.library, version 2, which serves every interrupt controller
+	of the board, and gic400.library only on an Emu68 without it.
+
+	An Emu68 that carries interrupt.library also has a gic400.library 2.0.
+	It passes the calls described here on, so drivers made for this
+	library keep working.
 
    ONE COPY
 	Emu68 carries the library in its own ROM, and that copy is already
