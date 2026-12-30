@@ -18,7 +18,9 @@ are configured at `/work` inside the toolchain container), from the
 ./scripts/docker-build.sh --target emu68-gic400-library
 ```
 
-- Debug backend: `EMU68_CONFIGURE_ARGS="-DEMU68_DEBUG_BACKEND=serial" ./scripts/docker-build.sh` (default `pistorm` | `serial` | `off`). Selected stack-wide via `emu68-common`; `serial` links `debug.lib` and is not ROM-able.
+- Debug backend: `EMU68_CONFIGURE_ARGS="-DEMU68_DEBUG_BACKEND=serial" ./scripts/docker-build.sh`
+  (default `pistorm` | `serial` | `off`). Selected stack-wide via `emu68-common`; `serial`
+  prints through Exec `RawPutChar`, and every backend is ROM-able.
 - The SFD-derived headers and the FD file are generated during the build. Do not add a manual `sfd/make.sh` step.
 - `gic400.library` consumes shared helpers from `emu68-common`; ensure `Emu68Common` is available in the configured prefix.
 

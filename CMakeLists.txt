@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.14.0)
-project(gic400.library VERSION 1.11)
+project(gic400.library VERSION 1.12)
 
 # Version string
 string(TIMESTAMP CURRENT_DATE "(%d.%m.%Y)")
@@ -10,7 +10,7 @@ set(VERSTRING "$VER: ${PROJECT_NAME} ${PROJECT_VERSION_MAJOR}.${PROJECT_VERSION_
 string(REGEX REPLACE "\\.library$" "" LIBRARY_BASENAME "${PROJECT_NAME}")
 
 # Dependencies
-find_package(Emu68Common 2.2 CONFIG REQUIRED) # 2.2: emu68_sfd_headers() FD_DIR
+find_package(Emu68Common 3.0 CONFIG REQUIRED) # 3.0: the major version, the CDT_ helpers; 2.2: emu68_sfd_headers() FD_DIR
 
 # SFD -> clib/inline/pragmas/proto headers and the FD file (emu68-common's emu68_sfd_headers)
 set(GIC400_GENERATED_INCLUDE_DIR ${CMAKE_CURRENT_BINARY_DIR}/generated/include)
@@ -90,8 +90,7 @@ target_link_libraries(gic400_library
         Emu68Common::common
 )
 
-# ROM-able: no writable .data/.bss may sneak in (see driver-stack TODO.md). For the
-# serial backend this instead links debug.lib (+ __divsi3 glue) and skips the check.
+# ROM-able: no writable .data/.bss may sneak in, whichever debug backend is built.
 # Layout contract (entry at offset 0, RT_ENDSKIP, no writable sections) belongs to the
 # linker, not to source order -- see Emu68CommonModuleLayout.cmake.
 emu68_module_layout(gic400_library)

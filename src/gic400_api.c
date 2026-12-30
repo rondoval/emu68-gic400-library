@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0 OR GPL-2.0+
 #include <stddef.h>
 #include <exec/memory.h>
-#include <strutil.h>
 #include <gic400_private.h>
 
 #define __NOLIBBASE__
@@ -71,35 +70,16 @@ static s32 gic400_parse_devicetree(struct GIC_Base *gicBase)
         return GIC400_ERR_DEVTREE;
     }
 
-    APTR root_key = DT_OpenKey((CONST_STRPTR) "/");
-    if (root_key == NULL)
-    {
-        Kprintf("[gic] %s: Failed to open root key\n", __func__);
-        return GIC400_ERR_DEVTREE;
-    }
-
-    const u32 gic_phandle = DT_GetPropertyValueULONG(DeviceTreeBase, root_key, "interrupt-parent", 1);
-
-    APTR gic_key = DT_FindByPHandle(DeviceTreeBase, root_key, gic_phandle);
+    APTR gic_key = CDT_FindKeyByCompatible(DeviceTreeBase, NULL, (CONST_STRPTR) "arm,gic-400", DT_STATUS_OKAY);
     if (gic_key == NULL)
     {
-        Kprintf("[gic] %s: Failed to find GIC key for handle %08lx\n", __func__, gic_phandle);
-        DT_CloseKey(root_key);
-        return GIC400_ERR_DEVTREE;
-    }
-
-    CONST_STRPTR gic_compatible = DT_GetPropValue(DT_FindProperty(gic_key, (CONST_STRPTR) "compatible"));
-    if (gic_compatible == NULL || _Strnicmp((STRPTR)gic_compatible, (STRPTR) "arm,gic", 7) != 0)
-    {
-        Kprintf("[gic] %s: GIC compatible string is not 'arm,gic-400': %s\n", __func__, gic_compatible);
-        DT_CloseKey(root_key);
+        Kprintf("[gic] %s: The device tree has no GIC-400\n", __func__);
         return GIC400_ERR_DEVTREE;
     }
 
     /* "reg" of a GIC lists the Distributor first, then the CPU Interface */
-    gicBase->gic_base_distributor = DT_GetBaseAddressVirtual(DeviceTreeBase, gic_key, 0);
-    gicBase->gic_base_cpuif = DT_GetBaseAddressVirtual(DeviceTreeBase, gic_key, 1);
-    DT_CloseKey(root_key);
+    gicBase->gic_base_distributor = CDT_GetRegAddress(DeviceTreeBase, gic_key, 0);
+    gicBase->gic_base_cpuif = CDT_GetRegAddress(DeviceTreeBase, gic_key, 1);
 
     if (gicBase->gic_base_distributor == NULL || gicBase->gic_base_cpuif == NULL)
     {
@@ -107,7 +87,6 @@ static s32 gic400_parse_devicetree(struct GIC_Base *gicBase)
         return GIC400_ERR_DEVTREE;
     }
 
-    KprintfT("[gic] %s: compatible: %s\n", __func__, gic_compatible);
     KprintfT("[gic] %s: Distributor register base: %08lx\n", __func__, gicBase->gic_base_distributor);
     KprintfT("[gic] %s: CPU Interface register base: %08lx\n", __func__, gicBase->gic_base_cpuif);
 

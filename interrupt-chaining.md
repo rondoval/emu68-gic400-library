@@ -5,7 +5,7 @@ a second one with `GIC400_ERR_ALREADY_REGISTERED`, and the dispatcher's per-IRQ 
 array of one `struct Interrupt *` per interrupt.
 
 This document is the contract a chained implementation must satisfy. It is written **before**
-the implementation so that consumers can be made ready first — `bcmpcie.library` and the drivers
+the implementation so that consumers can be made ready first — `pcie.library` (its host-bridge modules since 3.0) and the drivers
 already follow the parts that apply to them, and nothing in here changes how a single-server
 line behaves.
 
