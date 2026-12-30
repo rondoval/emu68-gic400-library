@@ -38,11 +38,7 @@ This repository is dual-licensed under `MPL-2.0 OR GPL-2.0+`. File-level SPDX he
 
 ## Installing
 
-Emu68 carries `gic400.library` in its own ROM, and that copy is already running when a driver opens the library, so a copy in `LIBS:` goes unused next to it. It is only loaded on an Emu68 without one:
-
-```shell
-copy /path/to/emu68-driver-stack/LIBS/gic400.library LIBS:
-```
+Emu68 carries `gic400.library` in its own ROM, and that copy is already running when a driver opens the library, so a copy in `LIBS:` goes unused next to it. Every Emu68 from 1.1.0-beta.1 on has it, and the emu68-driver-stack requires one, so its archive has the headers, the autodoc and the FD file of this library but not the library itself.
 
 Do not build the library into a custom Kickstart image. Only one copy can drive the GIC: at its own priority a Kickstart copy starts before Emu68's device tree is there and fails, and one moved later finds Emu68's copy running and does not start. Once started, the library is never expunged, because the GIC is shared with Emu68.
 
